@@ -28,24 +28,35 @@ jobs:
             osslsigncode \
             git \
             make \
-            zip
+            zip \
+            binutils
 
       - name: Download Intel firmware
         run: |
           git clone --depth 1 --filter=blob:none --sparse \
             https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git fw
-
           cd fw
           git sparse-checkout set intel/iwlwifi
 
       - name: Validate source
         run: |
-          test -f Makefile || test -f makefile
+          test -f Makefile
           test -d fw/intel/iwlwifi
 
       - name: Build NDIS x86
         run: |
           make ndis
+
+      - name: Debug GS access
+        run: |
+          echo "=== Function definitions ==="
+          grep -Rni -E 'lkpi_os_cpu|lkpi_os_thread_self' lkpi/ || true
+
+          echo "=== GS access references ==="
+          grep -Rni -E '__readgs|gs:' lkpi/ || true
+
+          echo "=== OS source ==="
+          sed -n '1,280p' lkpi/src/os/os.c
 
       - name: Build NDIS x64
         run: |
@@ -60,6 +71,7 @@ jobs:
           test -f axwin-ndis.zip
 
       - name: Upload artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: axwin-ndis
