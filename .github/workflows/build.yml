@@ -1,0 +1,33 @@
+name: Build axwin
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout axwin
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 gcc-multilib python3-pefile zstd osslsigncode git
+
+      - name: Download Intel iwlwifi firmware
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://kernel.org fw
+          cd fw && git sparse-checkout set intel/iwlwifi
+
+      - name: Build drivers and package
+        run: |
+          make ndis
+          make ndis-x64
+          make package FWSRC=$PWD/fw/intel/iwlwifi FWVER=$(date +%Y%m%d)
+
+      - name: Upload axwin-ndis.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: axwin-ndis
+          path: axwin-ndis.zip
